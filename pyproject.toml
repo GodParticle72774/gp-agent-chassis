@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gp-agent-chassis"
+version = "1.0.1"
+requires-python = ">=3.10"
+description = "GodParticle stateless MCP, entitlement and discovery helpers"
+license = "MIT"
+readme = "README.md"
+dependencies = ["truststore>=0.10.4,<0.11"]
+
+[tool.setuptools.package-data]
+gp_agent_chassis = ["templates/*"]

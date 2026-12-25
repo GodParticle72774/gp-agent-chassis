@@ -1,0 +1,35 @@
+name: Publish MCP registry metadata
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: mcp-publisher-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: v1.8.42
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Verify mcp-name marker and publish to registry.modelcontextprotocol.io
+        run: |
+          set -euo pipefail
+          python3 -c '
+          import json, pathlib, re
+          sdoc = json.loads(pathlib.Path("server.json").read_text("utf-8"))
+          name = sdoc["name"]
+          readme = pathlib.Path("README.md").read_text("utf-8") if pathlib.Path("README.md").is_file() else ""
+          assert re.search(rf"<!--\s*mcp-name:\s*{re.escape(name)}(?=\s|-->)", readme), f"Missing mcp-name marker for {name}"
+          '
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base=https://github.com/modelcontextprotocol/registry/releases/download/$VERSION
+          curl -fsSL "$base/$archive" -o "$archive"
+          curl -fsSL "$base/$archive.sigstore.json" -o bundle.json
+          cosign verify-blob --bundle bundle.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$VERSION" "$archive"
+          tar xzf "$archive" mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
